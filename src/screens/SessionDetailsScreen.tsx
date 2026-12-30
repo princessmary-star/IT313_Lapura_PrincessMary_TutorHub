@@ -2,7 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useLayoutEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { sessions } from '@/data/sessions';
+import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
 import { formatSchedule } from '@/utils/schedule';
 
@@ -10,6 +10,7 @@ type Props = NativeStackScreenProps<AppStackParamList, 'SessionDetails'>;
 
 export function SessionDetailsScreen({ route, navigation }: Props) {
   const { sessionId } = route.params;
+  const { data: sessions } = useSessions();
   const session = sessions.find((s) => s.id === sessionId);
 
   useLayoutEffect(() => {

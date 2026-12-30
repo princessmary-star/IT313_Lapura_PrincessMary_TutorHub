@@ -4,6 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { FilterChip } from '@/components/FilterChip';
 import { SessionCard } from '@/components/SessionCard';
 import { StatusView } from '@/components/StatusView';
+import { useBookedSessions } from '@/hooks/useBookedSessions';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
 import { useFilterStore } from '@/store/useFilterStore';
@@ -16,6 +17,7 @@ const CATEGORIES: CategoryFilter[] = ['All', 'Programming', 'Math', 'Science', '
 export function SessionsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const { data, isPending, isError, isRefetching, refetch } = useSessions();
+  const booked = useBookedSessions();
   const query = useFilterStore((s) => s.query);
   const category = useFilterStore((s) => s.category);
   const setQuery = useFilterStore((s) => s.setQuery);
@@ -50,7 +52,7 @@ export function SessionsScreen() {
         refreshing={isRefetching}
         onRefresh={refetch}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <SessionCard session={item} booked={false} onPress={openSession} />}
+        renderItem={({ item }) => <SessionCard session={item} booked={booked.some((b) => b.id === item.id)} onPress={openSession} />}
         ListHeaderComponent={<Text style={styles.header}>{filtered.length} sessions</Text>}
         ListEmptyComponent={<Text style={styles.empty}>No sessions match your search.</Text>}
       />

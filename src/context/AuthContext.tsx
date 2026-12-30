@@ -20,7 +20,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
-      // Never show one account's cached bookings to the next account.
       if (event === 'SIGNED_OUT') queryClient.removeQueries({ queryKey: ['bookings'] });
     });
     return () => data.subscription.unsubscribe();

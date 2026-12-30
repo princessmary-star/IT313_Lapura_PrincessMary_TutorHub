@@ -1,8 +1,11 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { FilterChip } from '@/components/FilterChip';
 import { SessionCard } from '@/components/SessionCard';
 import { sessions } from '@/data/sessions';
+import type { AppStackParamList } from '@/navigation/types';
 import { colors } from '@/theme';
 import type { CategoryFilter } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
@@ -10,12 +13,13 @@ import { filterSessions } from '@/utils/filterSessions';
 const CATEGORIES: CategoryFilter[] = ['All', 'Programming', 'Math', 'Science', 'Languages', 'Business'];
 
 export function SessionsScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('All');
   const filtered = filterSessions(sessions, query, category);
 
   const openSession = (sessionId: number) => {
-    console.log('Pressed session', sessionId);
+    navigation.navigate('SessionDetails', { sessionId });
   };
 
   return (

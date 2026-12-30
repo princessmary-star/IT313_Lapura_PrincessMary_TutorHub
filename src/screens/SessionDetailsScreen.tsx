@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useLayoutEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { StatusView } from '@/components/StatusView';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
 import { formatSchedule } from '@/utils/schedule';
@@ -10,13 +11,14 @@ type Props = NativeStackScreenProps<AppStackParamList, 'SessionDetails'>;
 
 export function SessionDetailsScreen({ route, navigation }: Props) {
   const { sessionId } = route.params;
-  const { data: sessions } = useSessions();
-  const session = sessions.find((s) => s.id === sessionId);
+  const { data: sessions, isPending } = useSessions();
+  const session = sessions?.find((s) => s.id === sessionId);
 
   useLayoutEffect(() => {
     if (session) navigation.setOptions({ title: session.subject });
   }, [navigation, session]);
 
+  if (isPending) return <StatusView loading />;
   if (!session) return <Text>Session not found.</Text>;
 
   return (

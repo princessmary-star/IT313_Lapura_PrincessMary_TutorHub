@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { FilterChip } from '@/components/FilterChip';
 import { SessionCard } from '@/components/SessionCard';
+import { StatusView } from '@/components/StatusView';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
 import { useFilterStore } from '@/store/useFilterStore';
@@ -14,17 +15,22 @@ const CATEGORIES: CategoryFilter[] = ['All', 'Programming', 'Math', 'Science', '
 
 export function SessionsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
-  const { data } = useSessions();
+  const { data, isPending, isError, isRefetching, refetch } = useSessions();
   const query = useFilterStore((s) => s.query);
   const category = useFilterStore((s) => s.category);
   const setQuery = useFilterStore((s) => s.setQuery);
   const setCategory = useFilterStore((s) => s.setCategory);
   const clear = useFilterStore((s) => s.clear);
-  const filtered = filterSessions(data, query, category);
+  const filtered = filterSessions(data ?? [], query, category);
 
   const openSession = (sessionId: number) => {
     navigation.navigate('SessionDetails', { sessionId });
   };
+
+  if (isPending) return <StatusView loading message="Loading sessions..." />;
+  if (isError && !data) {
+    return <StatusView message="Could not load sessions. Check your connection." onRetry={() => refetch()} />;
+  }
 
   return (
     <View style={styles.container}>
@@ -41,6 +47,8 @@ export function SessionsScreen() {
       </View>
       <FlatList
         data={filtered}
+        refreshing={isRefetching}
+        onRefresh={refetch}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => <SessionCard session={item} booked={false} onPress={openSession} />}
         ListHeaderComponent={<Text style={styles.header}>{filtered.length} sessions</Text>}

@@ -1,11 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { FilterChip } from '@/components/FilterChip';
 import { SessionCard } from '@/components/SessionCard';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
+import { useFilterStore } from '@/store/useFilterStore';
 import { colors } from '@/theme';
 import type { CategoryFilter } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
@@ -15,8 +15,11 @@ const CATEGORIES: CategoryFilter[] = ['All', 'Programming', 'Math', 'Science', '
 export function SessionsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const { data } = useSessions();
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<CategoryFilter>('All');
+  const query = useFilterStore((s) => s.query);
+  const category = useFilterStore((s) => s.category);
+  const setQuery = useFilterStore((s) => s.setQuery);
+  const setCategory = useFilterStore((s) => s.setCategory);
+  const clear = useFilterStore((s) => s.clear);
   const filtered = filterSessions(data, query, category);
 
   const openSession = (sessionId: number) => {
@@ -32,6 +35,9 @@ export function SessionsScreen() {
             <FilterChip key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />
           ))}
         </View>
+        <Pressable onPress={clear}>
+          <Text>Clear filters</Text>
+        </Pressable>
       </View>
       <FlatList
         data={filtered}

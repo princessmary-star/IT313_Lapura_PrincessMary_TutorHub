@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Text } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { StatusView } from '@/components/StatusView';
@@ -7,7 +7,13 @@ import { useBookings } from '@/hooks/useBookings';
 import { useCancelBooking, useCheckIn } from '@/hooks/useBookingMutations';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
-import { getCurrentCoords } from '@/services/device';
+import {
+  REMINDER_SECONDS,
+  cancelReminder,
+  getCurrentCoords,
+  hasReminder,
+  scheduleReminder,
+} from '@/services/device';
 import { colors } from '@/theme';
 import { distanceM } from '@/utils/distance';
 import { formatSchedule } from '@/utils/schedule';
@@ -23,12 +29,20 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
   const cancel = useCancelBooking();
   const checkIn = useCheckIn();
   const [locating, setLocating] = useState(false);
+  const [reminderSet, setReminderSet] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   const session = sessions?.find((s) => s.id === sessionId);
   const booking = bookings?.find((b) => b.session_id === sessionId);
 
   useLayoutEffect(() => {
     if (session) navigation.setOptions({ title: session.subject });
   }, [navigation, session]);
+
+  useEffect(() => {
+    hasReminder(sessionId).then(setReminderSet).catch(() => setReminderSet(false));
+    return () => clearTimeout(timer.current);
+  }, [sessionId]);
 
   if (isPending) return <StatusView loading />;
   if (!session) return <StatusView message="Session not found." />;
@@ -54,6 +68,28 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
       Alert.alert('Check-in failed', 'Turn on location and your connection, then try again.');
     } finally {
       setLocating(false);
+    }
+  };
+
+  const toggleReminder = async () => {
+    try {
+      clearTimeout(timer.current);
+      if (reminderSet) {
+        await cancelReminder(session.id);
+        setReminderSet(false);
+        return;
+      }
+      if (!(await scheduleReminder(session))) {
+        Alert.alert('Notifications are off', 'Allow notifications to get reminders.', [
+          { text: 'Not now' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ]);
+        return;
+      }
+      setReminderSet(true);
+      timer.current = setTimeout(() => setReminderSet(false), REMINDER_SECONDS * 1000);
+    } catch {
+      Alert.alert('Reminder failed', 'Please try again.');
     }
   };
 
@@ -83,6 +119,7 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
           {!booking.checked_in && (
             <PrimaryButton title={locating ? 'Checking location...' : 'Check in'} onPress={handleCheckIn} disabled={locating} />
           )}
+          <PrimaryButton title={reminderSet ? 'Cancel reminder' : 'Remind me'} onPress={toggleReminder} />
           <PrimaryButton title="Cancel booking" variant="danger" onPress={() => confirmCancel(booking.id)} disabled={cancel.isPending} />
         </>
       ) : (

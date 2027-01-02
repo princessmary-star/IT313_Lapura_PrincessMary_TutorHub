@@ -1,4 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import type { Coords } from '@/types/tutoring';
 
 export type PhotoResult =
   | { status: 'ok'; uri: string }
@@ -29,4 +31,12 @@ export async function takePhoto(): Promise<PhotoResult> {
     return { status: permission.canAskAgain ? 'denied' : 'blocked' };
   }
   return toResult(await ImagePicker.launchCameraAsync(pickerOptions));
+}
+
+/** Returns null when the location permission is refused. */
+export async function getCurrentCoords(): Promise<Coords | null> {
+  const { granted } = await Location.requestForegroundPermissionsAsync();
+  if (!granted) return null;
+  const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  return { lat: coords.latitude, lng: coords.longitude };
 }

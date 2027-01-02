@@ -1,14 +1,18 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useLayoutEffect } from 'react';
-import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
+import { useLayoutEffect, useState } from 'react';
+import { Alert, Linking, ScrollView, StyleSheet, Text } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { StatusView } from '@/components/StatusView';
 import { useBookings } from '@/hooks/useBookings';
-import { useCancelBooking } from '@/hooks/useBookingMutations';
+import { useCancelBooking, useCheckIn } from '@/hooks/useBookingMutations';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
+import { getCurrentCoords } from '@/services/device';
 import { colors } from '@/theme';
+import { distanceM } from '@/utils/distance';
 import { formatSchedule } from '@/utils/schedule';
+
+const CHECK_IN_RADIUS_M = 200;
 
 type Props = NativeStackScreenProps<AppStackParamList, 'SessionDetails'>;
 
@@ -17,6 +21,8 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
   const { data: sessions, isPending } = useSessions();
   const { data: bookings } = useBookings();
   const cancel = useCancelBooking();
+  const checkIn = useCheckIn();
+  const [locating, setLocating] = useState(false);
   const session = sessions?.find((s) => s.id === sessionId);
   const booking = bookings?.find((b) => b.session_id === sessionId);
 
@@ -26,6 +32,30 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
 
   if (isPending) return <StatusView loading />;
   if (!session) return <StatusView message="Session not found." />;
+
+  const handleCheckIn = async () => {
+    setLocating(true);
+    try {
+      const here = await getCurrentCoords();
+      if (!here) {
+        Alert.alert('Location needed', 'Allow location so TutorHub can confirm you are at the room.', [
+          { text: 'Not now' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ]);
+        return;
+      }
+      const meters = distanceM(here, session);
+      if (meters > CHECK_IN_RADIUS_M) {
+        Alert.alert('Too far away', `You are about ${Math.round(meters)} m from ${session.room}. Come within ${CHECK_IN_RADIUS_M} m.`);
+        return;
+      }
+      if (booking) await checkIn.mutateAsync(booking.id);
+    } catch {
+      Alert.alert('Check-in failed', 'Turn on location and your connection, then try again.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const confirmCancel = (bookingId: number) =>
     Alert.alert('Cancel booking?', `Your seat for ${session.subject} will be removed.`, [
@@ -50,6 +80,9 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
 
       {booking ? (
         <>
+          {!booking.checked_in && (
+            <PrimaryButton title={locating ? 'Checking location...' : 'Check in'} onPress={handleCheckIn} disabled={locating} />
+          )}
           <PrimaryButton title="Cancel booking" variant="danger" onPress={() => confirmCancel(booking.id)} disabled={cancel.isPending} />
         </>
       ) : (

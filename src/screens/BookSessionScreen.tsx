@@ -5,10 +5,12 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native
 import { FormField } from '@/components/FormField';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { StatusView } from '@/components/StatusView';
+import { useBookedSessions } from '@/hooks/useBookedSessions';
 import { useBookSession } from '@/hooks/useBookingMutations';
 import { useSessions } from '@/hooks/useSessions';
 import type { AppStackParamList } from '@/navigation/types';
 import { colors } from '@/theme';
+import { hasConflict } from '@/utils/hasConflict';
 import { formatSchedule } from '@/utils/schedule';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'BookSession'>;
@@ -17,6 +19,7 @@ type Errors = { studentId?: string; topic?: string };
 export function BookSessionScreen({ route, navigation }: Props) {
   const { sessionId } = route.params;
   const { data: sessions } = useSessions();
+  const booked = useBookedSessions();
   const book = useBookSession();
   const headerHeight = useHeaderHeight();
   const [studentId, setStudentId] = useState('');
@@ -25,6 +28,8 @@ export function BookSessionScreen({ route, navigation }: Props) {
 
   const session = sessions?.find((s) => s.id === sessionId);
   if (!session) return <StatusView message="Session not found." />;
+
+  const conflict = hasConflict(session, booked);
 
   const submit = () => {
     const next: Errors = {};
@@ -45,13 +50,19 @@ export function BookSessionScreen({ route, navigation }: Props) {
         <Text style={styles.title}>{session.subject}</Text>
         <Text style={styles.meta}>{formatSchedule(session)} · {session.room}</Text>
 
+        {conflict && (
+          <Text style={styles.warning}>
+            This overlaps with {conflict.subject} ({formatSchedule(conflict)}), which you already booked.
+          </Text>
+        )}
+
         <FormField label="Student ID" value={studentId} onChangeText={setStudentId} error={errors.studentId} keyboardType="number-pad" maxLength={10} placeholder="10 digits" />
         <FormField label="Topic" value={topic} onChangeText={setTopic} error={errors.topic} placeholder="What do you need help with?" />
 
         {book.error && <Text style={styles.error}>{book.error.message}</Text>}
 
         <PrimaryButton
-          title={book.isPending ? 'Booking...' : 'Book session'}
+          title={book.isPending ? 'Booking...' : conflict ? 'Book anyway' : 'Book session'}
           onPress={submit}
           disabled={book.isPending}
         />
